@@ -1,5 +1,5 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { BadgeCheck, CalendarCheck, Search, ShieldCheck, Star, Sparkles } from "lucide-react";
 import { Wordmark } from "@/components/Wordmark";
 import hero1 from "@/assets/hero1.jpg.asset.json";
@@ -8,20 +8,6 @@ import b1 from "@/assets/b1.jpg.asset.json";
 import b2 from "@/assets/b2.jpg.asset.json";
 import b3 from "@/assets/b3.jpg.asset.json";
 import b4 from "@/assets/b4.jpg.asset.json";
-
-export const Route = createFileRoute("/")({
-  head: () => ({
-    meta: [
-      { title: "Barberly — Style with Confident Hair" },
-      { name: "description", content: "Find a great barber or stylist near you and book a slot in a few taps." },
-      { property: "og:title", content: "Barberly — Style with Confident Hair" },
-      { property: "og:description", content: "Find a great barber or stylist near you and book a slot in a few taps." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
-  component: Index,
-});
 
 const SERVICES = ["Cut", "Color", "Perm", "Beard"] as const;
 type Service = (typeof SERVICES)[number];
@@ -56,9 +42,13 @@ function SearchField({ large = false }: { large?: boolean }) {
   );
 }
 
-function Index() {
+export function Home() {
   const [chip, setChip] = useState<"All" | Service>("All");
   const shown = chip === "All" ? BARBERS : BARBERS.filter((b) => b.services.includes(chip));
+
+  useEffect(() => {
+    document.title = "Barberly — Style with Confident Hair";
+  }, []);
 
   return (
     <div className="min-h-screen bg-background">

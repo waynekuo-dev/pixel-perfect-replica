@@ -1,33 +1,25 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { useNavigate, useOutletContext } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Wordmark } from "@/components/Wordmark";
+import type { AuthOutletContext } from "@/auth/RequireAuth";
 
-export const Route = createFileRoute("/_authenticated/barbers")({
-  head: () => ({
-    meta: [
-      { title: "Barbers — Barberly" },
-      { name: "description", content: "Your Barberly home." },
-      { property: "og:title", content: "Barbers — Barberly" },
-      { property: "og:description", content: "Your Barberly home." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
-  component: BarbersPage,
-});
-
-function BarbersPage() {
-  const { user } = Route.useRouteContext();
+export function Barbers() {
+  const { user } = useOutletContext<AuthOutletContext>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const isShop = user.user_metadata?.["role"] === "shop";
+
+  useEffect(() => {
+    document.title = "Barbers — Barberly";
+  }, []);
 
   async function signOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
     await supabase.auth.signOut();
-    navigate({ to: "/login", replace: true });
+    navigate("/login", { replace: true });
   }
 
   return (

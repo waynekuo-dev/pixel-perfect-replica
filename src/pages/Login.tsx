@@ -1,32 +1,22 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Wordmark } from "@/components/Wordmark";
 
-export const Route = createFileRoute("/login")({
-  head: () => ({
-    meta: [
-      { title: "Sign in — Barberly" },
-      { name: "description", content: "Sign in or create a Barberly account as a customer or a barber." },
-      { property: "og:title", content: "Sign in — Barberly" },
-      { property: "og:description", content: "Sign in or create a Barberly account as a customer or a barber." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
-  component: LoginPage,
-});
-
 type Role = "customer" | "shop";
 
-function LoginPage() {
+export function Login() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [role, setRole] = useState<Role>("customer");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    document.title = "Sign in — Barberly";
+  }, []);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -44,7 +34,7 @@ function LoginPage() {
       toast.error(error.message);
       return;
     }
-    navigate({ to: "/barbers", replace: true });
+    navigate("/barbers", { replace: true });
   }
 
   const input = "w-full rounded-xl border border-input bg-card px-4 py-3 text-sm outline-hidden focus:ring-2 focus:ring-ring";
