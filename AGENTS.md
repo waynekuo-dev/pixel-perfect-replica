@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- M0 scope: user role lives only in auth user metadata (`role`: customer | shop); no app tables yet — schema arrives later as migrations.
+- Sign-in page is /login; signed-in pages live under src/routes/_authenticated/ (client-only gate redirecting to /login).
+- Design tokens (cream palette, Cormorant Garamond serif + Inter) live in src/styles.css; components use tokens only.
