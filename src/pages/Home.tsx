@@ -2,21 +2,21 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { BadgeCheck, CalendarCheck, Search, ShieldCheck, Star, Sparkles } from "lucide-react";
 import { Wordmark } from "@/components/Wordmark";
-import hero1 from "@/assets/hero1.jpg.asset.json";
-import hero2 from "@/assets/hero2.jpg.asset.json";
-import b1 from "@/assets/b1.jpg.asset.json";
-import b2 from "@/assets/b2.jpg.asset.json";
-import b3 from "@/assets/b3.jpg.asset.json";
-import b4 from "@/assets/b4.jpg.asset.json";
+import hero1 from "@/assets/hero1.jpg";
+import hero2 from "@/assets/hero2.jpg";
+import b1 from "@/assets/b1.jpg";
+import b2 from "@/assets/b2.jpg";
+import b3 from "@/assets/b3.jpg";
+import b4 from "@/assets/b4.jpg";
 
 const SERVICES = ["Cut", "Color", "Perm", "Beard"] as const;
 type Service = (typeof SERVICES)[number];
 
 const BARBERS: { name: string; shop: string; img: string; services: Service[]; rating: number; reviews: number; from: number }[] = [
-  { name: "Marcus Lee", shop: "Oak & Blade · Da'an", img: b1.url, services: ["Cut", "Beard"], rating: 4.9, reviews: 312, from: 28 },
-  { name: "Sophie Lin", shop: "Atelier Nº7 · Xinyi", img: b2.url, services: ["Cut", "Color", "Perm"], rating: 4.8, reviews: 254, from: 35 },
-  { name: "Kenji Wu", shop: "Steel Comb · Zhongshan", img: b3.url, services: ["Cut", "Beard", "Perm"], rating: 4.9, reviews: 198, from: 30 },
-  { name: "Ava Chen", shop: "Hue Studio · Songshan", img: b4.url, services: ["Color", "Perm"], rating: 4.7, reviews: 176, from: 45 },
+  { name: "Marcus Lee", shop: "Oak & Blade · Da'an", img: b1, services: ["Cut", "Beard"], rating: 4.9, reviews: 312, from: 28 },
+  { name: "Sophie Lin", shop: "Atelier Nº7 · Xinyi", img: b2, services: ["Cut", "Color", "Perm"], rating: 4.8, reviews: 254, from: 35 },
+  { name: "Kenji Wu", shop: "Steel Comb · Zhongshan", img: b3, services: ["Cut", "Beard", "Perm"], rating: 4.9, reviews: 198, from: 30 },
+  { name: "Ava Chen", shop: "Hue Studio · Songshan", img: b4, services: ["Color", "Perm"], rating: 4.7, reviews: 176, from: 45 },
 ];
 
 const LOGOS = ["MAISON", "Oak & Blade", "ATELIER Nº7", "Steel Comb", "HUE", "Lumière"];
@@ -64,7 +64,7 @@ export function Home() {
 
       <section className="mx-auto max-w-7xl px-6 pb-16 pt-6">
         <div className="relative grid items-center gap-6 rounded-[2rem] bg-cream px-6 py-12 md:grid-cols-[1fr_1.3fr_1fr] md:px-10">
-          <img src={hero1.url} alt="Man with a fresh textured crop" fetchPriority="high" width={1104} height={1472} className="hidden aspect-[3/4] w-full rounded-3xl object-cover md:block animate-fade-up" />
+          <img src={hero1} alt="Man with a fresh textured crop" fetchPriority="high" width={1104} height={1472} className="hidden aspect-[3/4] w-full rounded-3xl object-cover md:block animate-fade-up" />
           <div className="text-center animate-fade-up [animation-delay:120ms]">
             <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">New Look</p>
             <h1 className="mt-4 font-serif text-5xl font-semibold leading-[1.05] text-foreground md:text-7xl">
@@ -87,7 +87,7 @@ export function Home() {
               ))}
             </div>
           </div>
-          <img src={hero2.url} alt="Woman with glossy caramel waves" fetchPriority="high" width={1104} height={1472} className="hidden aspect-[3/4] w-full rounded-3xl object-cover md:block animate-fade-up [animation-delay:240ms]" />
+          <img src={hero2} alt="Woman with glossy caramel waves" fetchPriority="high" width={1104} height={1472} className="hidden aspect-[3/4] w-full rounded-3xl object-cover md:block animate-fade-up [animation-delay:240ms]" />
         </div>
       </section>
 
