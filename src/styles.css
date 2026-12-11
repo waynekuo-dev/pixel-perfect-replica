@@ -176,9 +176,10 @@
     text-rendering: optimizeLegibility;
   }
 
-  /* Monochrome imagery to match the noir theme — photos render as moody B&W. */
+  /* Photography stays in full color (just a touch more contrast so it sits
+     richly against the dark theme). */
   img {
-    filter: grayscale(1) contrast(1.06) brightness(0.94);
+    filter: contrast(1.04) saturate(1.04);
   }
 }
 
