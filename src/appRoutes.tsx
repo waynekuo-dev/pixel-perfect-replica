@@ -1,19 +1,31 @@
 import type { RouteObject } from "react-router-dom";
 
 import { RequireAuth } from "@/auth/RequireAuth";
+import { RequireShop } from "@/auth/RequireShop";
 import { Home } from "@/pages/Home";
 import { Login } from "@/pages/Login";
 import { Barbers } from "@/pages/Barbers";
+import { ShopOnboarding } from "@/pages/ShopOnboarding";
+import { ShopBookings } from "@/pages/ShopBookings";
 import { NotFound } from "@/pages/NotFound";
 
-// The app's only routes are /, /login, and /barbers. /barbers sits behind a
-// client-only auth gate (RequireAuth) that redirects to /login when signed out.
+// Public: / and /login. Behind the auth gate: /barbers (customer landing) and,
+// behind an additional shop-role gate, /shop + /shop/bookings.
 export const appRoutes: RouteObject[] = [
   { path: "/", element: <Home /> },
   { path: "/login", element: <Login /> },
   {
     element: <RequireAuth />,
-    children: [{ path: "/barbers", element: <Barbers /> }],
+    children: [
+      { path: "/barbers", element: <Barbers /> },
+      {
+        element: <RequireShop />,
+        children: [
+          { path: "/shop", element: <ShopOnboarding /> },
+          { path: "/shop/bookings", element: <ShopBookings /> },
+        ],
+      },
+    ],
   },
   { path: "*", element: <NotFound /> },
 ];

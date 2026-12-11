@@ -29,12 +29,27 @@ export function Login() {
             options: { emailRedirectTo: window.location.origin, data: { role } },
           })
         : await supabase.auth.signInWithPassword({ email, password });
-    setBusy(false);
     if (error) {
+      setBusy(false);
       toast.error(error.message);
       return;
     }
-    navigate("/barbers", { replace: true });
+    // Role-based redirect: read profiles.role (shop → dashboard, otherwise
+    // the customer landing). With email confirmation on, a fresh sign-up has no
+    // session yet, so getUser() is null and we fall through to /barbers (which
+    // the auth gate bounces to /login until the email is confirmed).
+    const { data: auth } = await supabase.auth.getUser();
+    let dest = "/barbers";
+    if (auth.user) {
+      const { data: prof } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", auth.user.id)
+        .maybeSingle();
+      if (prof?.role === "shop") dest = "/shop";
+    }
+    setBusy(false);
+    navigate(dest, { replace: true });
   }
 
   const input = "w-full rounded-xl border border-input bg-card px-4 py-3 text-sm outline-hidden focus:ring-2 focus:ring-ring";
