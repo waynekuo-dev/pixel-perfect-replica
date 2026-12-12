@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   ChevronLeft,
   ChevronRight,
@@ -51,7 +51,6 @@ export function BarberDetail() {
   const { id = "" } = useParams();
   const { user } = useAuthUser();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const [carouselIndex, setCarouselIndex] = useState(0);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [bookOpen, setBookOpen] = useState(false);
@@ -381,11 +380,6 @@ export function BarberDetail() {
         services={services ?? []}
         available={available ?? []}
         currency={currency}
-        onBooked={async () => {
-          setBookOpen(false);
-          await queryClient.invalidateQueries({ queryKey: ["availability", id] });
-          toast.success("預約成功!在「我的預約」查看 / Booked — see My bookings");
-        }}
       />
     </div>
   );
@@ -423,7 +417,6 @@ function BookingDialog({
   services,
   available,
   currency,
-  onBooked,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -431,7 +424,6 @@ function BookingDialog({
   services: Service[];
   available: Slot[];
   currency: string;
-  onBooked: () => void | Promise<void>;
 }) {
   const [serviceId, setServiceId] = useState("");
   const [dayId, setDayId] = useState("");
@@ -470,14 +462,25 @@ function BookingDialog({
     mutationFn: async () => {
       if (!service) throw new Error("Pick a service.");
       if (!chosen) throw new Error("Pick a start time.");
-      const { data, error } = await supabase.rpc("create_booking", {
+      // 1) create the pending_payment booking + N booking_slots (M1.2 RPC, atomic).
+      const { data: bookingId, error } = await supabase.rpc("create_booking", {
         p_service_id: service.id,
         p_start_slot_id: chosen.start.id,
       });
       if (error) throw error;
-      return data;
+      // 2) launch Stripe Checkout for that booking, then redirect to Stripe's hosted page.
+      const resp = await fetch("/api/bookings/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ booking_id: bookingId }),
+      });
+      const json = (await resp.json()) as { url?: string; error?: string };
+      if (!resp.ok || !json.url) throw new Error(json.error ?? "Could not start checkout.");
+      return json.url;
     },
-    onSuccess: () => onBooked(),
+    onSuccess: (url) => {
+      window.location.href = url; // go to Stripe's hosted Checkout (leaves the SPA)
+    },
     onError: (e) => toast.error(errMessage(e, "Could not complete the booking.")),
   });
 
@@ -603,7 +606,7 @@ function BookingDialog({
             disabled={!chosen || book.isPending}
             className="rounded-full bg-primary px-6 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
           >
-            {book.isPending ? "Booking…" : "Confirm booking"}
+            {book.isPending ? "前往付款…" : "前往付款 / Pay & book"}
           </button>
         </DialogFooter>
       </DialogContent>

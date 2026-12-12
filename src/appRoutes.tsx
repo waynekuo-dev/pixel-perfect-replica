@@ -7,6 +7,7 @@ import { Login } from "@/pages/Login";
 import { Barbers } from "@/pages/Barbers";
 import { BarberDetail } from "@/pages/BarberDetail";
 import { MyBookings } from "@/pages/MyBookings";
+import { BookingSuccess } from "@/pages/BookingSuccess";
 import { ShopOnboarding } from "@/pages/ShopOnboarding";
 import { ShopBookings } from "@/pages/ShopBookings";
 import { NotFound } from "@/pages/NotFound";
@@ -23,6 +24,7 @@ export const appRoutes: RouteObject[] = [
     element: <RequireAuth />,
     children: [
       { path: "/bookings", element: <MyBookings /> },
+      { path: "/bookings/success", element: <BookingSuccess /> },
       {
         element: <RequireShop />,
         children: [
