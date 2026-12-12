@@ -7,7 +7,7 @@ import { appRoutes } from "@/appRoutes";
 // This mirrors the SPA-fallback guarantee (vercel.json rewrites every path to
 // index.html, then React Router matches on the client).
 describe("App routing", () => {
-  it.each(["/", "/login", "/barbers"])(
+  it.each(["/", "/login", "/barbers", "/barbers/abc123", "/bookings"])(
     "matches %s to a real page instead of the catch-all",
     (pathname) => {
       const matches = matchRoutes(appRoutes, pathname);

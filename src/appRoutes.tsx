@@ -5,19 +5,24 @@ import { RequireShop } from "@/auth/RequireShop";
 import { Home } from "@/pages/Home";
 import { Login } from "@/pages/Login";
 import { Barbers } from "@/pages/Barbers";
+import { BarberDetail } from "@/pages/BarberDetail";
+import { MyBookings } from "@/pages/MyBookings";
 import { ShopOnboarding } from "@/pages/ShopOnboarding";
 import { ShopBookings } from "@/pages/ShopBookings";
 import { NotFound } from "@/pages/NotFound";
 
-// Public: / and /login. Behind the auth gate: /barbers (customer landing) and,
-// behind an additional shop-role gate, /shop + /shop/bookings.
+// Public: /, /login, and the customer browse pages (/barbers, /barbers/:id — you
+// only need to sign in to actually Book). Behind the auth gate: /bookings (my
+// bookings) and, behind an additional shop-role gate, /shop + /shop/bookings.
 export const appRoutes: RouteObject[] = [
   { path: "/", element: <Home /> },
   { path: "/login", element: <Login /> },
+  { path: "/barbers", element: <Barbers /> },
+  { path: "/barbers/:id", element: <BarberDetail /> },
   {
     element: <RequireAuth />,
     children: [
-      { path: "/barbers", element: <Barbers /> },
+      { path: "/bookings", element: <MyBookings /> },
       {
         element: <RequireShop />,
         children: [
