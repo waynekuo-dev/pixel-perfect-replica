@@ -7,6 +7,7 @@ import { Wordmark } from "@/components/Wordmark";
 const NAV = [
   { to: "/shop", label: "Onboarding" },
   { to: "/shop/bookings", label: "Services & Slots" },
+  { to: "/shop/earnings", label: "Earnings" },
 ];
 
 export function ShopHeader({ email }: { email?: string | null | undefined }) {

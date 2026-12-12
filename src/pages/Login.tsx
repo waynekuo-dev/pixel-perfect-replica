@@ -46,7 +46,10 @@ export function Login() {
         .select("role")
         .eq("id", auth.user.id)
         .maybeSingle();
+      // M2.2 restored admin → /admin/payouts (the M2.1 prereq had stubbed it to /barbers
+      // because the page didn't exist yet). shop → /shop; everyone else → the marketplace.
       if (prof?.role === "shop") dest = "/shop";
+      else if (prof?.role === "admin") dest = "/admin/payouts";
     }
     setBusy(false);
     navigate(dest, { replace: true });

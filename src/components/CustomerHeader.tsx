@@ -4,6 +4,7 @@ import type { User } from "@supabase/supabase-js";
 
 import { supabase } from "@/integrations/supabase/client";
 import { Wordmark } from "@/components/Wordmark";
+import { useProfile } from "@/hooks/useProfile";
 
 // Shared top bar for the customer-facing pages (/barbers, /barbers/:id, /bookings).
 // `user` is null for signed-out visitors (browse is public) — then we show "Sign in"
@@ -11,6 +12,8 @@ import { Wordmark } from "@/components/Wordmark";
 export function CustomerHeader({ user }: { user: User | null }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { data: profile } = useProfile();
+  const isAdmin = profile?.role === "admin";
 
   async function signOut() {
     await queryClient.cancelQueries();
@@ -29,9 +32,14 @@ export function CustomerHeader({ user }: { user: User | null }) {
           <Link to="/barbers" className="transition hover:text-foreground">
             Barbers
           </Link>
-          {user && (
+          {user && !isAdmin && (
             <Link to="/bookings" className="transition hover:text-foreground">
               My bookings
+            </Link>
+          )}
+          {isAdmin && (
+            <Link to="/admin/payouts" className="font-medium text-foreground transition hover:opacity-80">
+              Payouts
             </Link>
           )}
         </nav>

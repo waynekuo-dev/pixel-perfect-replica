@@ -7,8 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "17.1"
   }
@@ -42,22 +40,7 @@ export type Database = {
           sort_order?: number
           storage_path?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "barber_photos_barber_id_fkey"
-            columns: ["barber_id"]
-            isOneToOne: false
-            referencedRelation: "barbers"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "barber_photos_barber_id_fkey"
-            columns: ["barber_id"]
-            isOneToOne: false
-            referencedRelation: "barbers_public"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       barbers: {
         Row: {
@@ -84,15 +67,7 @@ export type Database = {
           name?: string
           shop_id?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "barbers_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       bookable_slots: {
         Row: {
@@ -116,22 +91,7 @@ export type Database = {
           id?: string
           starts_at?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "bookable_slots_barber_id_fkey"
-            columns: ["barber_id"]
-            isOneToOne: false
-            referencedRelation: "barbers"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "bookable_slots_barber_id_fkey"
-            columns: ["barber_id"]
-            isOneToOne: false
-            referencedRelation: "barbers_public"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       booking_slots: {
         Row: {
@@ -146,29 +106,7 @@ export type Database = {
           booking_id?: string
           slot_id?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "booking_slots_booking_id_fkey"
-            columns: ["booking_id"]
-            isOneToOne: false
-            referencedRelation: "bookings"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "booking_slots_booking_id_fkey"
-            columns: ["booking_id"]
-            isOneToOne: false
-            referencedRelation: "bookings_with_start"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "booking_slots_slot_id_fkey"
-            columns: ["slot_id"]
-            isOneToOne: false
-            referencedRelation: "bookable_slots"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       bookings: {
         Row: {
@@ -207,22 +145,7 @@ export type Database = {
           stripe_payment_intent_id?: string | null
           updated_at?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "bookings_customer_id_fkey"
-            columns: ["customer_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "bookings_service_id_fkey"
-            columns: ["service_id"]
-            isOneToOne: false
-            referencedRelation: "services"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       commission_rates: {
         Row: {
@@ -242,6 +165,60 @@ export type Database = {
           id?: string
           note?: string | null
           platform_pct?: number
+        }
+        Relationships: []
+      }
+      payouts: {
+        Row: {
+          bank_reference: string | null
+          bookings_count: number
+          created_at: string
+          created_by: string | null
+          gross: number
+          id: string
+          marked_transferred_at: string | null
+          note: string | null
+          platform_cut: number
+          platform_pct: number
+          shop_cut: number
+          shop_id: string
+          shop_name: string | null
+          status: string
+          transferred_by: string | null
+        }
+        Insert: {
+          bank_reference?: string | null
+          bookings_count?: number
+          created_at?: string
+          created_by?: string | null
+          gross?: number
+          id?: string
+          marked_transferred_at?: string | null
+          note?: string | null
+          platform_cut?: number
+          platform_pct: number
+          shop_cut?: number
+          shop_id: string
+          shop_name?: string | null
+          status?: string
+          transferred_by?: string | null
+        }
+        Update: {
+          bank_reference?: string | null
+          bookings_count?: number
+          created_at?: string
+          created_by?: string | null
+          gross?: number
+          id?: string
+          marked_transferred_at?: string | null
+          note?: string | null
+          platform_cut?: number
+          platform_pct?: number
+          shop_cut?: number
+          shop_id?: string
+          shop_name?: string | null
+          status?: string
+          transferred_by?: string | null
         }
         Relationships: []
       }
@@ -327,22 +304,7 @@ export type Database = {
           price?: number
           required_slots?: number
         }
-        Relationships: [
-          {
-            foreignKeyName: "services_barber_id_fkey"
-            columns: ["barber_id"]
-            isOneToOne: false
-            referencedRelation: "barbers"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "services_barber_id_fkey"
-            columns: ["barber_id"]
-            isOneToOne: false
-            referencedRelation: "barbers_public"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
     }
     Views: {
@@ -371,15 +333,7 @@ export type Database = {
           name?: string | null
           shop_id?: string | null
         }
-        Relationships: [
-          {
-            foreignKeyName: "barbers_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       bookings_with_start: {
         Row: {
@@ -395,56 +349,40 @@ export type Database = {
           status: string | null
           updated_at: string | null
         }
-        Insert: {
-          created_at?: string | null
-          customer_id?: string | null
-          ends_at?: never
-          id?: string | null
-          paid_at?: string | null
-          payout_id?: string | null
-          price?: number | null
-          service_id?: string | null
-          starts_at?: never
-          status?: string | null
-          updated_at?: string | null
+        Relationships: []
+      }
+      owed_bookings: {
+        Row: {
+          barber_id: string | null
+          barber_name: string | null
+          booking_id: string | null
+          customer_id: string | null
+          paid_at: string | null
+          platform_cut: number | null
+          platform_pct: number | null
+          price: number | null
+          shop_cut: number | null
+          shop_id: string | null
+          shop_name: string | null
         }
-        Update: {
-          created_at?: string | null
-          customer_id?: string | null
-          ends_at?: never
-          id?: string | null
-          paid_at?: string | null
-          payout_id?: string | null
-          price?: number | null
-          service_id?: string | null
-          starts_at?: never
-          status?: string | null
-          updated_at?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "bookings_customer_id_fkey"
-            columns: ["customer_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "bookings_service_id_fkey"
-            columns: ["service_id"]
-            isOneToOne: false
-            referencedRelation: "services"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
     }
     Functions: {
+      build_payout: {
+        Args: { p_booking_ids: string[]; p_note?: string }
+        Returns: string
+      }
+      cancel_payout: { Args: { p_payout_id: string }; Returns: undefined }
       create_booking: {
         Args: { p_service_id: string; p_start_slot_id: string }
         Returns: string
       }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      mark_payout_transferred: {
+        Args: { p_bank_reference?: string; p_payout_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
