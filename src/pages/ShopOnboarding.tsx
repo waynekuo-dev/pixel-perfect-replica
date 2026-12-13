@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, AlertCircle, Star, Trash2, Plus } from "lucide-react";
+import { CheckCircle2, AlertCircle, Star, Trash2, Plus, Sparkles, Check } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -12,6 +12,14 @@ import type { Tables } from "@/integrations/supabase/types";
 
 type Barber = Tables<"barbers">;
 type Photo = Tables<"barber_photos">;
+
+type DraftRef = { id: string; name: string };
+type DraftCaption = { photo_id: string; caption: string; refs: DraftRef[] };
+type Draft = {
+  intro: string;
+  photo_captions: DraftCaption[];
+  refs: { id: string; name: string; similarity: number }[];
+};
 
 const input =
   "w-full rounded-xl border border-input bg-card px-4 py-2.5 text-sm text-foreground outline-hidden focus:ring-2 focus:ring-ring";
@@ -29,6 +37,15 @@ function errMsg(e: unknown, fallback: string) {
 
 function photoUrl(path: string) {
   return supabase.storage.from("barber-photos").getPublicUrl(path).data.publicUrl;
+}
+
+// The /api/ai/autofill function returns friendly messages; map by status so the shop
+// sees something actionable (same status codes the function uses).
+function autofillErrorMessage(status: number, serverMsg?: string) {
+  if (status === 401) return "請先重新登入再試一次。";
+  if (status === 403) return "這不是你的理髮師。";
+  if (status === 400) return serverMsg || "請先勾選要讓 AI 撰寫的照片。";
+  return "AI 服務暫時無法使用，請稍後再試。";
 }
 
 export function ShopOnboarding() {
@@ -263,6 +280,42 @@ function BarberCard({ barber, userId }: { barber: Barber; userId: string }) {
   const [intro, setIntro] = useState(barber.intro ?? "");
   const [address, setAddress] = useState(barber.address ?? "");
 
+  // AI selection lives here so the per-photo checkboxes, 全部選取 and the
+  // 「AI 自動填寫」button share one state. It is screen-only (never written to the DB)
+  // and holds photo ids; deleted-photo ids are ignored when we read the live photo list.
+  const [aiSelected, setAiSelected] = useState<Set<string>>(new Set());
+  const [draft, setDraft] = useState<Draft | null>(null);
+
+  // Same query key as PhotoUploader → shared react-query cache, no extra fetch.
+  const { data: photos } = useQuery({
+    queryKey: ["photos", barber.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("barber_photos")
+        .select("*")
+        .eq("barber_id", barber.id)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return data as Photo[];
+    },
+  });
+
+  const photoList = photos ?? [];
+  const photoIdList = photoList.map((p) => p.id);
+  const selectedIds = photoIdList.filter((id) => aiSelected.has(id));
+  const allSelected = photoIdList.length > 0 && selectedIds.length === photoIdList.length;
+
+  const toggleAi = (id: string) =>
+    setAiSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const selectAll = () => setAiSelected(new Set(photoIdList));
+  const clearAll = () => setAiSelected(new Set());
+
   const update = useMutation({
     mutationFn: async () => {
       const { error } = await supabase
@@ -288,6 +341,28 @@ function BarberCard({ barber, userId }: { barber: Barber; userId: string }) {
       toast.success("Barber removed.");
     },
     onError: (e) => toast.error(errMsg(e, "Could not remove barber.")),
+  });
+
+  // Call the server-only RAG function with the shop's access token. It returns a DRAFT;
+  // nothing is written until the shop presses 套用 in the dialog.
+  const runAutofill = useMutation({
+    mutationFn: async () => {
+      const ids = photoIdList.filter((id) => aiSelected.has(id));
+      if (ids.length === 0) throw new Error("請先勾選要讓 AI 撰寫的照片。");
+      const { data: sess } = await supabase.auth.getSession();
+      const token = sess.session?.access_token;
+      if (!token) throw new Error("請先重新登入再試一次。");
+      const resp = await fetch("/api/ai/autofill", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ barber_id: barber.id, photo_ids: ids }),
+      });
+      const json = (await resp.json()) as Draft & { error?: string };
+      if (!resp.ok) throw new Error(autofillErrorMessage(resp.status, json.error));
+      return json as Draft;
+    },
+    onSuccess: (d) => setDraft(d),
+    onError: (e) => toast.error(errMsg(e, "AI 服務暫時無法使用，請稍後再試。")),
   });
 
   return (
@@ -316,7 +391,35 @@ function BarberCard({ barber, userId }: { barber: Barber; userId: string }) {
         />
       </label>
 
-      <PhotoUploader barberId={barber.id} />
+      <PhotoUploader
+        barberId={barber.id}
+        aiSelected={aiSelected}
+        onToggleAi={toggleAi}
+        onSelectAll={selectAll}
+        onClearAll={clearAll}
+        allSelected={allSelected}
+      />
+
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-border p-3">
+        <button
+          type="button"
+          className={btnPrimary}
+          disabled={selectedIds.length === 0 || runAutofill.isPending}
+          onClick={() => runAutofill.mutate()}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <Sparkles className="size-4" />
+            {runAutofill.isPending ? "AI 撰寫中…" : "AI 自動填寫"}
+          </span>
+        </button>
+        <span className="text-xs text-muted-foreground">
+          {photoIdList.length === 0
+            ? "先上傳作品照,AI 才能幫你寫"
+            : selectedIds.length === 0
+              ? "勾選照片的「AI」,再按『AI 自動填寫』"
+              : `AI 會為勾選的 ${selectedIds.length} 張照片撰寫說明`}
+        </span>
+      </div>
 
       <div className="flex items-center justify-between gap-3 pt-2">
         <button
@@ -339,11 +442,180 @@ function BarberCard({ barber, userId }: { barber: Barber; userId: string }) {
           <Trash2 className="size-4" /> Delete
         </button>
       </div>
+
+      {draft && (
+        <AutofillDialog
+          draft={draft}
+          photos={photoList}
+          barberId={barber.id}
+          userId={userId}
+          onApplied={(savedIntro) => setIntro(savedIntro)}
+          onClose={() => setDraft(null)}
+        />
+      )}
     </div>
   );
 }
 
-function PhotoUploader({ barberId }: { barberId: string }) {
+function AutofillDialog({
+  draft,
+  photos,
+  barberId,
+  userId,
+  onApplied,
+  onClose,
+}: {
+  draft: Draft;
+  photos: Photo[];
+  barberId: string;
+  userId: string;
+  onApplied: (intro: string) => void;
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const [introText, setIntroText] = useState(draft.intro);
+  const [captions, setCaptions] = useState<Record<string, string>>(() =>
+    Object.fromEntries(draft.photo_captions.map((c) => [c.photo_id, c.caption])),
+  );
+  const photoById = new Map(photos.map((p) => [p.id, p]));
+
+  // 套用: write the (possibly edited) draft through the shop's OWN session, so M1.1's
+  // RLS (shops_update_own on barbers, photos_write_own on barber_photos) authorizes it.
+  const apply = useMutation({
+    mutationFn: async () => {
+      const { error: introError } = await supabase
+        .from("barbers")
+        .update({ intro: introText.trim() || null })
+        .eq("id", barberId);
+      if (introError) throw introError;
+      for (const c of draft.photo_captions) {
+        const text = (captions[c.photo_id] ?? "").trim();
+        const { error } = await supabase
+          .from("barber_photos")
+          .update({ caption: text || null })
+          .eq("id", c.photo_id);
+        if (error) throw error;
+      }
+    },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["barbers", userId] });
+      await qc.invalidateQueries({ queryKey: ["photos", barberId] });
+      onApplied(introText.trim());
+      toast.success("已套用");
+      onClose();
+    },
+    onError: (e) => toast.error(errMsg(e, "Could not apply the draft.")),
+  });
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-border bg-card p-6"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h3 className="font-serif text-2xl font-semibold text-foreground">AI 自動填寫草稿</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          AI 幫你寫好了,確認或修改後按「套用」才會存檔。
+        </p>
+
+        <div className="mt-5 space-y-1.5">
+          <span className={labelText}>自我介紹 Intro</span>
+          <textarea
+            className={`${input} min-h-28`}
+            value={introText}
+            onChange={(e) => setIntroText(e.target.value)}
+          />
+        </div>
+
+        {draft.photo_captions.length > 0 && (
+          <div className="mt-5 space-y-3">
+            <span className={labelText}>作品照說明 Photo captions</span>
+            {draft.photo_captions.map((c) => {
+              const p = photoById.get(c.photo_id);
+              return (
+                <div key={c.photo_id} className="flex gap-3">
+                  {p && (
+                    <img
+                      src={photoUrl(p.storage_path)}
+                      alt=""
+                      className="size-20 shrink-0 rounded-xl border border-border object-cover"
+                    />
+                  )}
+                  <div className="flex-1 space-y-1.5">
+                    <input
+                      className={input}
+                      value={captions[c.photo_id] ?? ""}
+                      onChange={(e) =>
+                        setCaptions((prev) => ({ ...prev, [c.photo_id]: e.target.value }))
+                      }
+                    />
+                    {c.refs.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs text-muted-foreground">參考：</span>
+                        {c.refs.map((r) => (
+                          <span
+                            key={r.id}
+                            className="rounded-full bg-accent px-2 py-0.5 text-xs text-accent-foreground"
+                          >
+                            {r.name}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {draft.refs.length > 0 && (
+          <p className="mt-5 text-xs text-muted-foreground">
+            AI 參考了這些髮型範本:{draft.refs.map((r) => r.name).join("、")}
+          </p>
+        )}
+
+        <div className="mt-6 flex items-center justify-end gap-3">
+          <button
+            type="button"
+            className={btnGhost}
+            onClick={onClose}
+            disabled={apply.isPending}
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            className={btnPrimary}
+            onClick={() => apply.mutate()}
+            disabled={apply.isPending}
+          >
+            {apply.isPending ? "套用中…" : "套用"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PhotoUploader({
+  barberId,
+  aiSelected,
+  onToggleAi,
+  onSelectAll,
+  onClearAll,
+  allSelected,
+}: {
+  barberId: string;
+  aiSelected: Set<string>;
+  onToggleAi: (id: string) => void;
+  onSelectAll: () => void;
+  onClearAll: () => void;
+  allSelected: boolean;
+}) {
   const qc = useQueryClient();
   const [uploading, setUploading] = useState(false);
 
@@ -414,56 +686,85 @@ function PhotoUploader({ barberId }: { barberId: string }) {
     onError: (e) => toast.error(errMsg(e, "Could not remove photo.")),
   });
 
+  const hasPhotos = !!photos && photos.length > 0;
+
   return (
     <div className="rounded-2xl border border-border bg-muted/40 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className={labelText}>作品照 Sample hairstyle photos</span>
-        <label className={`${btnGhost} cursor-pointer`}>
-          {uploading ? "Uploading…" : "Upload photos"}
-          <input
-            type="file"
-            accept="image/*"
-            multiple
-            className="hidden"
-            disabled={uploading}
-            onChange={(e) => onFiles(e.target.files)}
-          />
-        </label>
+        <div className="flex items-center gap-2">
+          {hasPhotos && (
+            <button
+              type="button"
+              className={btnGhost}
+              onClick={() => (allSelected ? onClearAll() : onSelectAll())}
+            >
+              {allSelected ? "取消全選 / Clear" : "全部選取 / Select all"}
+            </button>
+          )}
+          <label className={`${btnGhost} cursor-pointer`}>
+            {uploading ? "Uploading…" : "+ 上傳 / Upload"}
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              disabled={uploading}
+              onChange={(e) => onFiles(e.target.files)}
+            />
+          </label>
+        </div>
       </div>
 
-      {photos && photos.length > 0 ? (
+      {hasPhotos ? (
         <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4">
-          {photos.map((p) => (
-            <div
-              key={p.id}
-              className="group relative overflow-hidden rounded-xl border border-border"
-            >
-              <img
-                src={photoUrl(p.storage_path)}
-                alt={p.caption ?? "barber work"}
-                loading="lazy"
-                className="aspect-square w-full object-cover"
-              />
-              <button
-                type="button"
-                title={p.is_featured ? "Featured" : "Mark featured"}
-                onClick={() => toggleFeatured.mutate(p)}
-                className="absolute left-2 top-2 grid size-7 place-items-center rounded-full bg-card/90"
+          {photos.map((p) => {
+            const picked = aiSelected.has(p.id);
+            return (
+              <div
+                key={p.id}
+                className="group relative overflow-hidden rounded-xl border border-border"
               >
-                <Star
-                  className={`size-3.5 ${p.is_featured ? "fill-star text-star" : "text-muted-foreground"}`}
+                <img
+                  src={photoUrl(p.storage_path)}
+                  alt={p.caption ?? "barber work"}
+                  loading="lazy"
+                  className="aspect-square w-full object-cover"
                 />
-              </button>
-              <button
-                type="button"
-                title="Delete photo"
-                onClick={() => removePhoto.mutate(p)}
-                className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-card/90 text-muted-foreground opacity-0 transition group-hover:opacity-100"
-              >
-                <Trash2 className="size-3.5" />
-              </button>
-            </div>
-          ))}
+                <button
+                  type="button"
+                  title={p.is_featured ? "Featured" : "Mark featured"}
+                  onClick={() => toggleFeatured.mutate(p)}
+                  className="absolute left-2 top-2 grid size-7 place-items-center rounded-full bg-card/90"
+                >
+                  <Star
+                    className={`size-3.5 ${p.is_featured ? "fill-star text-star" : "text-muted-foreground"}`}
+                  />
+                </button>
+                <button
+                  type="button"
+                  title={picked ? "AI 會寫這張 (取消勾選)" : "讓 AI 寫這張"}
+                  aria-pressed={picked}
+                  onClick={() => onToggleAi(p.id)}
+                  className={`absolute left-11 top-2 inline-flex h-7 items-center gap-1 rounded-full px-2 text-[11px] font-medium transition ${
+                    picked
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-card/90 text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {picked && <Check className="size-3" />} AI
+                </button>
+                <button
+                  type="button"
+                  title="Delete photo"
+                  onClick={() => removePhoto.mutate(p)}
+                  className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-card/90 text-muted-foreground opacity-0 transition group-hover:opacity-100"
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              </div>
+            );
+          })}
         </div>
       ) : (
         <p className="mt-3 text-xs text-muted-foreground">

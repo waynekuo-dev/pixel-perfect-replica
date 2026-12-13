@@ -7,6 +7,8 @@ export type Json =
   | Json[]
 
 export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "17.1"
   }
@@ -306,6 +308,33 @@ export type Database = {
         }
         Relationships: []
       }
+      style_refs: {
+        Row: {
+          category: string
+          created_at: string
+          description: string
+          embedding: string | null
+          id: string
+          name: string
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          description: string
+          embedding?: string | null
+          id?: string
+          name: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          description?: string
+          embedding?: string | null
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       barbers_public: {
@@ -349,6 +378,32 @@ export type Database = {
           status: string | null
           updated_at: string | null
         }
+        Insert: {
+          created_at?: string | null
+          customer_id?: string | null
+          ends_at?: never
+          id?: string | null
+          paid_at?: string | null
+          payout_id?: string | null
+          price?: number | null
+          service_id?: string | null
+          starts_at?: never
+          status?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          customer_id?: string | null
+          ends_at?: never
+          id?: string | null
+          paid_at?: string | null
+          payout_id?: string | null
+          price?: number | null
+          service_id?: string | null
+          starts_at?: never
+          status?: string | null
+          updated_at?: string | null
+        }
         Relationships: []
       }
       owed_bookings: {
@@ -382,6 +437,16 @@ export type Database = {
       mark_payout_transferred: {
         Args: { p_bank_reference?: string; p_payout_id: string }
         Returns: undefined
+      }
+      match_style_refs: {
+        Args: { match_count?: number; query_embedding: string }
+        Returns: {
+          category: string
+          description: string
+          id: string
+          name: string
+          similarity: number
+        }[]
       }
     }
     Enums: {
