@@ -17,7 +17,7 @@ const fmtDate = (iso: string | null) =>
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   pending_transfer: { label: "待轉帳 / Pending", cls: "bg-secondary text-secondary-foreground" },
-  transferred: { label: "已轉帳 / Transferred", cls: "bg-accent text-accent-foreground" },
+  transferred: { label: "已轉帳 / Transferred", cls: "bg-green-500/15 text-green-400 ring-1 ring-green-500/30" },
 };
 
 export function ShopEarnings() {
