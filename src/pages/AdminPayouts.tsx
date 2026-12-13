@@ -30,6 +30,7 @@ export function AdminPayouts() {
   const qc = useQueryClient();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [shopFilter, setShopFilter] = useState("");
+  const [customerFilter, setCustomerFilter] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [note, setNote] = useState("");
@@ -47,7 +48,7 @@ export function AdminPayouts() {
     },
   });
   const currency = (settings?.currency ?? "twd").toUpperCase();
-  const money = (n: number | null) => `${currency} ${(n ?? 0).toLocaleString()}`;
+  const money = (n: number | null) => `${(n ?? 0).toLocaleString()} ${currency}`;
 
   const { data: owed } = useQuery({
     queryKey: ["owed_bookings"],
@@ -61,19 +62,30 @@ export function AdminPayouts() {
     },
   });
 
+  // Customer emails for the owed bookings (admin can read profiles via profiles_select_admin).
+  const { data: customerEmail } = useQuery({
+    queryKey: ["owed-customer-emails", (owed ?? []).map((o) => o.customer_id).join(",")],
+    enabled: (owed?.length ?? 0) > 0,
+    queryFn: async () => {
+      const ids = [...new Set((owed ?? []).map((o) => o.customer_id).filter(Boolean))] as string[];
+      const { data, error } = await supabase.from("profiles").select("id,email").in("id", ids);
+      if (error) throw error;
+      const map = new Map<string, string>();
+      for (const r of data ?? []) map.set(r.id, r.email ?? "");
+      return map;
+    },
+  });
+  const emailOf = (id: string | null) => (id ? (customerEmail?.get(id) ?? "") : "");
+
   const { data: payouts } = useQuery({
     queryKey: ["payouts"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("payouts")
-        .select("*")
-        .order("created_at", { ascending: false });
+      const { data, error } = await supabase.from("payouts").select("*").order("created_at", { ascending: false });
       if (error) throw error;
       return data as Payout[];
     },
   });
 
-  // Bank details for the shops that have payouts (so the admin can make the transfer).
   const { data: shopBank } = useQuery({
     queryKey: ["payout-shop-bank", (payouts ?? []).map((p) => p.shop_id).join(",")],
     enabled: (payouts?.length ?? 0) > 0,
@@ -90,27 +102,39 @@ export function AdminPayouts() {
     },
   });
 
-  // Shops present in the owed pool (for the filter dropdown).
   const shops = useMemo(() => {
     const m = new Map<string, string>();
     for (const o of owed ?? []) if (o.shop_id) m.set(o.shop_id, o.shop_name ?? o.shop_id);
     return [...m.entries()];
   }, [owed]);
 
-  // The shop locked in by the current selection (all picks must share one shop).
   const lockedShop = useMemo(() => {
     for (const o of owed ?? []) if (o.booking_id && selected.has(o.booking_id)) return o.shop_id;
     return null;
   }, [owed, selected]);
 
   const filteredOwed = useMemo(() => {
+    const q = customerFilter.trim().toLowerCase();
     return (owed ?? []).filter((o) => {
       if (shopFilter && o.shop_id !== shopFilter) return false;
+      if (q && !emailOf(o.customer_id).toLowerCase().includes(q)) return false;
       if (fromDate && o.paid_at && o.paid_at < fromDate) return false;
       if (toDate && o.paid_at && o.paid_at > `${toDate}T23:59:59`) return false;
       return true;
     });
-  }, [owed, shopFilter, fromDate, toDate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [owed, shopFilter, customerFilter, fromDate, toDate, customerEmail]);
+
+  // group the filtered owed pool by shop
+  const groups = useMemo(() => {
+    const m = new Map<string, { shopId: string; shopName: string; rows: Owed[] }>();
+    for (const o of filteredOwed) {
+      const sid = o.shop_id ?? "";
+      if (!m.has(sid)) m.set(sid, { shopId: sid, shopName: o.shop_name ?? sid, rows: [] });
+      m.get(sid)!.rows.push(o);
+    }
+    return [...m.values()];
+  }, [filteredOwed]);
 
   const checkedRows = useMemo(
     () => (owed ?? []).filter((o) => o.booking_id && selected.has(o.booking_id)),
@@ -132,6 +156,11 @@ export function AdminPayouts() {
       else next.add(id);
       return next;
     });
+  }
+  // select every (filtered) owed booking for one shop — a payout is one shop, so this REPLACES
+  // any current selection with that shop's rows.
+  function selectAllForShop(rows: Owed[]) {
+    setSelected(new Set(rows.map((o) => o.booking_id ?? "").filter(Boolean)));
   }
 
   const build = useMutation({
@@ -184,6 +213,8 @@ export function AdminPayouts() {
     onError: (e) => toast.error(errMessage(e, "Could not cancel the payout.")),
   });
 
+  const th = "px-4 py-3 font-medium";
+
   return (
     <div className="min-h-screen bg-background">
       <CustomerHeader user={user} />
@@ -202,76 +233,90 @@ export function AdminPayouts() {
           <div className={`${card} flex flex-wrap items-end gap-4`}>
             <label className="space-y-1.5">
               <span className="block text-sm font-medium text-foreground">店家 Shop</span>
-              <select
-                value={shopFilter}
-                onChange={(e) => setShopFilter(e.target.value)}
-                className="rounded-xl border border-input bg-card px-4 py-2 text-sm outline-hidden focus:ring-2 focus:ring-ring"
-              >
+              <select value={shopFilter} onChange={(e) => setShopFilter(e.target.value)}
+                className="rounded-xl border border-input bg-card px-4 py-2 text-sm outline-hidden focus:ring-2 focus:ring-ring">
                 <option value="">All shops</option>
-                {shops.map(([id, name]) => (
-                  <option key={id} value={id}>{name}</option>
-                ))}
+                {shops.map(([id, name]) => (<option key={id} value={id}>{name}</option>))}
               </select>
             </label>
             <label className="space-y-1.5">
-              <span className="block text-sm font-medium text-foreground">付款日 從 From</span>
+              <span className="block text-sm font-medium text-foreground">Customer email</span>
+              <input value={customerFilter} onChange={(e) => setCustomerFilter(e.target.value)} placeholder="contains…"
+                className="rounded-xl border border-input bg-card px-4 py-2 text-sm outline-hidden focus:ring-2 focus:ring-ring" />
+            </label>
+            <label className="space-y-1.5">
+              <span className="block text-sm font-medium text-foreground">Paid from</span>
               <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)}
                 className="rounded-xl border border-input bg-card px-4 py-2 text-sm outline-hidden focus:ring-2 focus:ring-ring" />
             </label>
             <label className="space-y-1.5">
-              <span className="block text-sm font-medium text-foreground">到 To</span>
+              <span className="block text-sm font-medium text-foreground">Paid to</span>
               <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)}
                 className="rounded-xl border border-input bg-card px-4 py-2 text-sm outline-hidden focus:ring-2 focus:ring-ring" />
             </label>
-            {(shopFilter || fromDate || toDate) && (
-              <button type="button" onClick={() => { setShopFilter(""); setFromDate(""); setToDate(""); }}
+            {(shopFilter || customerFilter || fromDate || toDate) && (
+              <button type="button" onClick={() => { setShopFilter(""); setCustomerFilter(""); setFromDate(""); setToDate(""); }}
                 className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
                 Clear filters
               </button>
             )}
           </div>
 
-          <div className="overflow-x-auto rounded-3xl border border-border">
-            <table className="w-full text-sm">
-              <thead className="bg-muted text-left text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-3"></th>
-                  <th className="px-4 py-3">Shop</th>
-                  <th className="px-4 py-3">Barber</th>
-                  <th className="px-4 py-3">Paid</th>
-                  <th className="px-4 py-3 text-right">Price</th>
-                  <th className="px-4 py-3 text-right">Platform</th>
-                  <th className="px-4 py-3 text-right">Shop cut</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredOwed.length === 0 ? (
-                  <tr><td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">
-                    沒有欠款的預約。/ No owed bookings.
-                  </td></tr>
-                ) : filteredOwed.map((o) => {
-                  const id = o.booking_id ?? "";
-                  const checked = selected.has(id);
-                  // once a shop is locked by selection, disable other shops (same-shop payout)
-                  const disabled = lockedShop !== null && o.shop_id !== lockedShop && !checked;
-                  return (
-                    <tr key={id} className={`border-t border-border ${disabled ? "opacity-40" : ""}`}>
-                      <td className="px-4 py-3">
-                        <input type="checkbox" checked={checked} disabled={disabled}
-                          onChange={() => toggle(id)} className="size-4 accent-primary" />
-                      </td>
-                      <td className="px-4 py-3 font-medium text-foreground">{o.shop_name}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{o.barber_name}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{fmtDate(o.paid_at)}</td>
-                      <td className="px-4 py-3 text-right text-foreground">{money(o.price)}</td>
-                      <td className="px-4 py-3 text-right text-muted-foreground">{money(o.platform_cut)}</td>
-                      <td className="px-4 py-3 text-right font-medium text-foreground">{money(o.shop_cut)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          {groups.length === 0 ? (
+            <div className={`${card} text-center text-muted-foreground`}>沒有欠款的預約。/ No owed bookings.</div>
+          ) : (
+            groups.map((g) => {
+              const locked = lockedShop !== null && lockedShop !== g.shopId;
+              return (
+                <div key={g.shopId} className="overflow-hidden rounded-3xl border border-border">
+                  <div className="flex flex-wrap items-center gap-3 bg-muted/60 px-4 py-3">
+                    <span className="font-serif text-lg font-semibold text-foreground">{g.shopName}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {g.rows.length} owed booking{g.rows.length > 1 ? "s" : ""}
+                    </span>
+                    <button type="button" onClick={() => selectAllForShop(g.rows)}
+                      className="ml-auto rounded-full border border-border bg-card px-4 py-1.5 text-xs font-medium text-foreground transition hover:bg-accent">
+                      Select all for this shop
+                    </button>
+                  </div>
+                  <table className="w-full text-sm">
+                    <thead className="text-left text-muted-foreground">
+                      <tr>
+                        <th className={th}></th>
+                        <th className={th}>Barber</th>
+                        <th className={th}>Customer</th>
+                        <th className={th}>Paid</th>
+                        <th className={`${th} text-right`}>Price</th>
+                        <th className={`${th} text-right`}>Platform</th>
+                        <th className={`${th} text-right`}>Shop cut</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {g.rows.map((o) => {
+                        const id = o.booking_id ?? "";
+                        const checked = selected.has(id);
+                        const disabled = locked && !checked;
+                        return (
+                          <tr key={id} className={`border-t border-border ${disabled ? "opacity-40" : ""}`}>
+                            <td className="px-4 py-3">
+                              <input type="checkbox" checked={checked} disabled={disabled}
+                                onChange={() => toggle(id)} className="size-4 accent-primary" />
+                            </td>
+                            <td className="px-4 py-3 text-foreground">{o.barber_name}</td>
+                            <td className="px-4 py-3 text-muted-foreground">{emailOf(o.customer_id)}</td>
+                            <td className="px-4 py-3 text-muted-foreground">{fmtDate(o.paid_at)}</td>
+                            <td className="px-4 py-3 text-right text-foreground">{money(o.price)}</td>
+                            <td className="px-4 py-3 text-right text-muted-foreground">{money(o.platform_cut)}</td>
+                            <td className="px-4 py-3 text-right font-medium text-foreground">{money(o.shop_cut)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })
+          )}
 
           {/* Running total + build */}
           <div className={`${card} flex flex-wrap items-center gap-4`}>
@@ -296,21 +341,19 @@ export function AdminPayouts() {
             <table className="w-full text-sm">
               <thead className="bg-muted text-left text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-3">Shop</th>
-                  <th className="px-4 py-3">Created</th>
-                  <th className="px-4 py-3 text-right"># </th>
-                  <th className="px-4 py-3 text-right">Gross</th>
-                  <th className="px-4 py-3 text-right">Shop cut</th>
-                  <th className="px-4 py-3">Bank</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3"></th>
+                  <th className={th}>Shop</th>
+                  <th className={th}>Created</th>
+                  <th className={`${th} text-right`}>#</th>
+                  <th className={`${th} text-right`}>Gross</th>
+                  <th className={`${th} text-right`}>Shop cut</th>
+                  <th className={th}>Bank</th>
+                  <th className={th}>Status</th>
+                  <th className={th}></th>
                 </tr>
               </thead>
               <tbody>
                 {(payouts?.length ?? 0) === 0 ? (
-                  <tr><td colSpan={8} className="px-4 py-10 text-center text-muted-foreground">
-                    還沒有撥款。/ No payouts yet.
-                  </td></tr>
+                  <tr><td colSpan={8} className="px-4 py-10 text-center text-muted-foreground">還沒有撥款。/ No payouts yet.</td></tr>
                 ) : payouts!.map((p) => {
                   const st = STATUS[p.status] ?? { label: p.status, cls: "bg-muted text-muted-foreground" };
                   const bank = shopBank?.get(p.shop_id);
@@ -323,9 +366,7 @@ export function AdminPayouts() {
                       <td className="px-4 py-3 text-right text-foreground">{money(p.gross)}</td>
                       <td className="px-4 py-3 text-right font-medium text-foreground">{money(p.shop_cut)}</td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {pending && bank ? (
-                          <span>{bank.bank_account_name}<br />{bank.bank_account_number}</span>
-                        ) : "—"}
+                        {pending && bank ? (<span>{bank.bank_account_name}<br />{bank.bank_account_number}</span>) : "—"}
                       </td>
                       <td className="px-4 py-3">
                         <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${st.cls}`}>{st.label}</span>
