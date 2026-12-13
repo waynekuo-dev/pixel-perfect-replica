@@ -143,21 +143,39 @@ export function ShopEarnings() {
           {(payouts?.length ?? 0) === 0 ? (
             <p className="text-sm text-muted-foreground">還沒有建立的撥款批次。/ No payout batches yet.</p>
           ) : (
-            <div className="space-y-2">
-              {payouts!.map((p) => {
-                const st = STATUS[p.status] ?? { label: p.status, cls: "bg-muted text-muted-foreground" };
-                return (
-                  <div key={p.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card px-5 py-4">
-                    <span className="text-sm text-muted-foreground">{fmtDate(p.created_at)}</span>
-                    <span className="text-sm text-muted-foreground">{p.bookings_count} 筆</span>
-                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${st.cls}`}>{st.label}</span>
-                    {p.status === "transferred" && p.marked_transferred_at && (
-                      <span className="text-xs text-muted-foreground">轉帳於 {fmtDate(p.marked_transferred_at)}</span>
-                    )}
-                    <span className="ml-auto font-semibold text-foreground">{money(p.shop_cut)}</span>
-                  </div>
-                );
-              })}
+            <div className="overflow-x-auto rounded-3xl border border-border">
+              <table className="w-full text-sm">
+                <thead className="bg-muted text-left text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Created</th>
+                    <th className="px-4 py-3 font-medium text-right">Bookings</th>
+                    <th className="px-4 py-3 font-medium text-right">Gross</th>
+                    <th className="px-4 py-3 font-medium text-right">Platform</th>
+                    <th className="px-4 py-3 font-medium text-right">Your cut</th>
+                    <th className="px-4 py-3 font-medium">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {payouts!.map((p) => {
+                    const st = STATUS[p.status] ?? { label: p.status, cls: "bg-muted text-muted-foreground" };
+                    return (
+                      <tr key={p.id} className="border-t border-border">
+                        <td className="px-4 py-3 text-muted-foreground">{fmtDate(p.created_at)}</td>
+                        <td className="px-4 py-3 text-right text-muted-foreground">{p.bookings_count}</td>
+                        <td className="px-4 py-3 text-right text-foreground">{money(p.gross)}</td>
+                        <td className="px-4 py-3 text-right text-muted-foreground">{money(p.platform_cut)}</td>
+                        <td className="px-4 py-3 text-right font-semibold text-foreground">{money(p.shop_cut)}</td>
+                        <td className="px-4 py-3">
+                          <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${st.cls}`}>{st.label}</span>
+                          {p.status === "transferred" && p.marked_transferred_at && (
+                            <span className="ml-2 text-xs text-muted-foreground">{fmtDate(p.marked_transferred_at)}</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </section>
