@@ -73,12 +73,12 @@ export function BarberDetail() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("barber_photos")
-        .select("id,storage_path,is_featured,sort_order")
+        .select("id,storage_path,caption,is_featured,sort_order")
         .eq("barber_id", id)
         .order("is_featured", { ascending: false })
         .order("sort_order", { ascending: true });
       if (error) throw error;
-      return (data ?? []).map((p) => photoUrl(p.storage_path));
+      return (data ?? []).map((p) => ({ url: photoUrl(p.storage_path), caption: p.caption }));
     },
   });
 
@@ -196,8 +196,8 @@ export function BarberDetail() {
             {current ? (
               <>
                 <img
-                  src={current}
-                  alt={`${barber.name} work ${carouselIndex + 1}`}
+                  src={current.url}
+                  alt={current.caption ?? `${barber.name} work ${carouselIndex + 1}`}
                   className="size-full object-cover"
                 />
                 <button
@@ -248,9 +248,14 @@ export function BarberDetail() {
               </div>
             )}
           </div>
+          {current?.caption && (
+            <p className="border-t border-border px-4 py-3 text-sm text-muted-foreground">
+              {current.caption}
+            </p>
+          )}
           {imgs.length > 1 && (
             <div className="flex gap-2 overflow-x-auto p-3">
-              {imgs.map((src, i) => (
+              {imgs.map((p, i) => (
                 <button
                   key={i}
                   type="button"
@@ -259,7 +264,7 @@ export function BarberDetail() {
                     i === carouselIndex ? "border-primary" : "border-transparent opacity-70"
                   }`}
                 >
-                  <img src={src} alt="" className="size-full object-cover" />
+                  <img src={p.url} alt="" className="size-full object-cover" />
                 </button>
               ))}
             </div>
@@ -364,8 +369,8 @@ export function BarberDetail() {
         <DialogContent className="max-w-3xl border-none bg-transparent p-0 shadow-none">
           {current && (
             <img
-              src={current}
-              alt={`${barber.name} work`}
+              src={current.url}
+              alt={current.caption ?? `${barber.name} work`}
               className="max-h-[80vh] w-full rounded-2xl object-contain"
             />
           )}
