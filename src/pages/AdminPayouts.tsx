@@ -345,6 +345,7 @@ export function AdminPayouts() {
                   <th className={th}>Created</th>
                   <th className={`${th} text-right`}>#</th>
                   <th className={`${th} text-right`}>Gross</th>
+                  <th className={`${th} text-right`}>Platform</th>
                   <th className={`${th} text-right`}>Shop cut</th>
                   <th className={th}>Bank</th>
                   <th className={th}>Status</th>
@@ -353,7 +354,7 @@ export function AdminPayouts() {
               </thead>
               <tbody>
                 {(payouts?.length ?? 0) === 0 ? (
-                  <tr><td colSpan={8} className="px-4 py-10 text-center text-muted-foreground">還沒有撥款。/ No payouts yet.</td></tr>
+                  <tr><td colSpan={9} className="px-4 py-10 text-center text-muted-foreground">還沒有撥款。/ No payouts yet.</td></tr>
                 ) : payouts!.map((p) => {
                   const st = STATUS[p.status] ?? { label: p.status, cls: "bg-muted text-muted-foreground" };
                   const bank = shopBank?.get(p.shop_id);
@@ -364,6 +365,7 @@ export function AdminPayouts() {
                       <td className="px-4 py-3 text-muted-foreground">{fmtDate(p.created_at)}</td>
                       <td className="px-4 py-3 text-right text-muted-foreground">{p.bookings_count}</td>
                       <td className="px-4 py-3 text-right text-foreground">{money(p.gross)}</td>
+                      <td className="px-4 py-3 text-right text-muted-foreground">{money(p.platform_cut)}</td>
                       <td className="px-4 py-3 text-right font-medium text-foreground">{money(p.shop_cut)}</td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
                         {pending && bank ? (<span>{bank.bank_account_name}<br />{bank.bank_account_number}</span>) : "—"}
